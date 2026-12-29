@@ -1,113 +1,78 @@
 function allData = readallcsc( dirPath, fList )
-% READCSC reads a group of csc channels in a folder.
+% READALLCSC Reads Neuralynx CSC channels into samples-by-channels matrices.
 %
 % Usage:
-% allCsc = readallcsc( dirPath )
-% allCsc = readallcsc( dirPath, fNames )
+% allData = readallcsc( dirPath )
+% allData = readallcsc( dirPath, fList )
 %
 % Input:
-% dirPath: Path to directory with CSC data.
+% dirPath: Folder containing CSC files and Events.nev.
+% fList:   Optional cell array of file names in the desired column order.
+%          By default, all .ncs files are read in natural sort order.
 %
 % Output:
-% allCsc: Structure with following fields:
-%       Data: data matrix in samples x channels.
-%       Labels: CSC file name (e.g. 'CSC1').
-%       Channels: Channel numbers (e.g. 3)
-%       Fs: Sampling frequency (in Hz).
-%       ts: timestamps vector (in us).
-%       firstEvTs: time recording started.
-%       loHiFilt: low- and high-cut filters for each channel.
-%       dirPath: folder containing the pre-procesed data.
+% allData: Structure with data (microvolts), ts (absolute microseconds),
+%          and relTs (microseconds since each channel's first sample).
+%          Each column follows its own timestamps. Shorter channels have
+%          trailing NaNs and header-only channels have all-NaN columns.
+%          labels, channels, Fs (Hz), loHiFilt (Hz), and emptyFiles describe
+%          the channels. dirPath is the input folder and firstEvTs is the
+%          first event timestamp (microseconds).
 
-% Get timestamp at acqusition start
-evs = readevnlynx( dirPath );
-firstEvTs = evs.TimeStamp( 1 );
+events = readevnlynx( dirPath );
+if nargin < 2
+    [ emptyFiles, files ] = getempty( dirPath );
+    [ files, order ] = natsortfiles( files );
+    emptyFiles = emptyFiles( order );
 
-% Find all connected channels
-if nargin == 1
-    [ tempEmpty, tempCsc ] = getempty( dirPath );
-    % Sort files into natural order
-    [ cscFiles, idx ] = natsortfiles( tempCsc );
-    emptyFiles = tempEmpty( idx );
-    
-elseif nargin == 2
-    % keep files in order provided
-    [ emptyFiles, cscFiles ] = getempty( dirPath, fList );
-    
 else
-    error( 'Wrong number of arguments' )
-    
+    [ emptyFiles, files ] = getempty( dirPath, fList );
+
+end
+if all( emptyFiles )
+    error( 'nandatmat:allEmpty', 'All csc files are empty.' )
+
 end
 
+% Read just the valid counts to size the matrices before loading samples.
+nFiles = numel( files );
+nRows = 0;
+for iFile = find( ~emptyFiles( : ) )'
+    filePath = fullfile( dirPath, files{ iFile } );
+    counts = Nlx2MatCSC( filePath, [ 0 0 0 1 0 ], 0, 1, [] );
+    nRows = max( nRows, sum( counts ) );
 
-nFiles = length( cscFiles );
-% read first non-empty file and allocate data matrix within csc structure.
-datMat = nandatamat( emptyFiles, cscFiles, dirPath );
-channels = nan( 1, nFiles );
-Fs = nan( 1, nFiles );
-[ nSamps, nChanns ] = size( datMat );
-ts = nan( nSamps, nChanns );
-allData = struct(...
-    'data', datMat,...
-    'channels', channels,...
-    'Fs', Fs,...
-    'ts', ts,...
-    'dirPath', dirPath );
-
-% Loop reading all CSC channels. If not connected, fill with NaNs.
-for fIdx = 1 : nFiles
-    thisFile = cscFiles{ fIdx };
-    csc = readcsc( fullfile( dirPath, thisFile ) );
-    valIdx = false( length( csc.data ), 1 );
-    valIdx( 1 : size( datMat, 1 ) ) = true;
-    
-    % Fill matrix with info that is not dependent on empty files.
-    [ ~, allData.labels{ fIdx }, ~ ] = fileparts( csc.fileName );
-    allData.channels( fIdx ) = csc.hdr.ADChan;
-    allData.Fs( fIdx ) = csc.hdr.Fs;
-    allData.loHiFilt( fIdx, : ) = [ csc.hdr.lowCut csc.hdr.highCut ];
-    
-    % Fill data dependent on empty files
-    if ~emptyFiles( fIdx )
-        allData.data( :, fIdx ) = csc.data( valIdx );
-        allData.relTs( :, fIdx ) = csc.relTs( valIdx );
-        allData.ts( :, fIdx ) = csc.tStamps( valIdx );
-        
-    else
-        msg = strcat( thisFile, ' is empty.' );
-        warning( msg )
-        
-    end
-    
-    % get channel name without extension
-    [ ~, chNames{ fIdx }, ~ ] = fileparts( cscFiles{ fIdx } );
-    
 end
 
-allData.labels = chNames;
-allData.firstEvTs = firstEvTs;
+allData.data       = nan( nRows, nFiles );
+allData.ts         = nan( nRows, nFiles );
+allData.relTs      = nan( nRows, nFiles );
+allData.labels     = cell( 1, nFiles );
+allData.channels   = nan( 1, nFiles );
+allData.Fs         = nan( 1, nFiles );
+allData.loHiFilt   = nan( nFiles, 2 );
+allData.dirPath    = dirPath;
+allData.firstEvTs  = events.TimeStamp( 1 );
 allData.emptyFiles = emptyFiles;
 
-% helper fx's
-function datMat = nandatamat( emptyFiles, files, dirPath )
+for iFile = 1 : nFiles
+    file = files{ iFile };
+    csc = readcsc( fullfile( dirPath, file ) );
+    [ ~, allData.labels{ iFile } ] = fileparts( file );
+    allData.channels( iFile ) = csc.hdr.ADChan;
+    allData.Fs( iFile ) = csc.hdr.Fs;
+    allData.loHiFilt( iFile, : ) = [ csc.hdr.lowCut csc.hdr.highCut ];
+    if emptyFiles( iFile )
+        warning( '%s is empty.', file )
 
-nFiles = length( emptyFiles );
-if nFiles == sum( emptyFiles )
-    error( 'nandatmat:allEmpty', 'All csc files are empty.' )
-    
-end
+    else
+        rows = 1 : numel( csc.data );
+        allData.data( rows, iFile ) = csc.data;
+        allData.ts( rows, iFile ) = csc.tStamps;
+        allData.relTs( rows, iFile ) = csc.relTs;
 
-for testIdx = 1 : nFiles
-    test = emptyFiles( testIdx );
-    
-    if ~test
-        f2read = fullfile( dirPath, files{ testIdx } );
-        valSamp = Nlx2MatCSC( f2read, [ 0 0 0 1 0 ], 0, 1, [ ] );
-        datMat = nan( sum( valSamp ), nFiles );
-        break
-        
     end
-    
+end
 end
 
 
