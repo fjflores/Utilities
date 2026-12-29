@@ -1,5 +1,5 @@
 % Load known connected files
-recDir = 'E:\Code\Matlab\Utilities_akira\nlynx\TestData';
+recDir = fullfile(fileparts(mfilename('fullpath')), 'TestData');
 
 %% Test connected status
 connTst = [ false false false false true ]';
