@@ -23,31 +23,25 @@ if nargin == 1
         
     end
     
+    sizes = [ files.bytes ]';
+    fName = { files.name }';
 else
-    for idx = 1 : length( fList )
-        files( idx ) = dir( fullfile( recDir, fList{ idx } ) );
-        
+    nFiles = numel( fList );
+    sizes = zeros( nFiles, 1 );
+    fName = cell( nFiles, 1 );
+    for iFile = 1 : nFiles
+        filePath = fullfile( recDir, fList{ iFile } );
+        entry = dir( filePath );
+        if ~isscalar( entry ) || entry.isdir
+            error( 'getempty:invalidFile', ...
+                   'Expected one CSC file at %s.', filePath )
+
+        end
+        sizes( iFile ) = entry.bytes;
+        fName{ iFile } = entry.name;
+
     end
-    
 end
 
-minBytes = 16384; % from actual empty files
-if ~isempty( files )
-    nFiles = length( files );
-    emptyFiles = false( nFiles, 1 );
-    fName = cell( nFiles, 1 );
-    
-    for fileIdx = 1 : nFiles
-        % Check if file is empty. Remember that event empty ncs file have
-        % 16384 bytets of header. Mark as true if <= 16384 bytes.
-        nBytes = files( fileIdx ).bytes;
-        fName{ fileIdx, 1 } = files( fileIdx ).name;
-        
-        if nBytes <= minBytes
-            emptyFiles( fileIdx ) = true;
-            
-        end
-        
-    end
-    
-end
+HEADER_BYTES = 16384;
+emptyFiles = sizes <= HEADER_BYTES;
