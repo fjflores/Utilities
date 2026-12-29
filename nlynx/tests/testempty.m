@@ -1,5 +1,5 @@
 % Load known connected files
-recDir = fullfile(fileparts(mfilename('fullpath')), 'TestData');
+recDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'TestData');
 
 %% Test connected status
 connTst = [ false false false false true ]';

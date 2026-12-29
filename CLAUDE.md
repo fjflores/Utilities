@@ -8,23 +8,19 @@ A personal MATLAB utility library (no build system, no package/namespace) for el
 
 ## Running tests
 
-There is no test runner config; tests are run from MATLAB (or the `matlab` MCP tools). Two styles coexist:
+Neuralynx tests live in `nlynx/tests/`. From the repository root in MATLAB:
 
-- **Script-based tests** (`nlynx/test*.m`): plain scripts with `%%` sections and `assert`. They load fixtures via relative paths like `'TestData\sampleCSC3-23'`, so the working directory must be `nlynx/`:
-  ```matlab
-  cd nlynx; results = runtests('testreadcsc')
-  ```
-- **Function-based tests** (`plots/testplotethogram.m`): `functiontests(localfunctions)` with `verify*` calls; figures are created with `'Visible','off'` and closed via `onCleanup`.
-  ```matlab
-  results = runtests('plots/testplotethogram.m')
-  results = runtests('plots/testplotethogram.m', 'ProcedureName', 'testsinglerow')  % single test
-  ```
+```matlab
+addpath('nlynx'); results = runnlynxtests()
+```
 
-Static analysis: `checkcode('file.m')` (or `mcp__matlab__check_matlab_code`).
+The driver runs both script-based and function-based tests. Fixtures are resolved from the test files, so the working directory does not matter. The driver includes all `nlynx` subfolders on the MATLAB path, including a local folder of Neuralynx MEX functions.
 
-## External dependencies (not in repo)
+Other function-based tests can be run with `runtests('plots/testplotethogram.m')`. Static analysis: `checkcode('file.m')`.
 
-- `nlynx/` readers (and `specgramChunks`, `specgramLfp`) call Neuralynx's `Nlx2Mat*` MEX functions; `*.mexw64`/`*.mexa64` are gitignored, so these must be on the path separately. Test fixtures live in `nlynx/TestData/` (file-suffix 1/2/3 = Cheetah 5.4/5.6/5.7 header revisions; see its readme).
+## Dependencies and fixtures
+
+- `nlynx/` readers (and `specgramChunks`, `specgramLfp`) call Neuralynx's `Nlx2Mat*` MEX functions. The Windows MATLAB import/export package is bundled in `nlynx/NeuralynxMatlabImportExport_v501/`; the Neuralynx test driver adds this folder to the path. Test fixtures live in `nlynx/TestData/` (file-suffix 1/2/3 = Cheetah 5.4/5.6/5.7 header revisions; see its readme).
 - `ffrmlinesc`, `specgramChunks`, `specgramLfp` use Chronux (`mtspecgramc`, etc.).
 - `*.mat`, `*.fig`, `*.csv`, `*.asv`, `*.zip` are gitignored. Colormaps were deliberately converted from `.mat` to `.m` functions so they can be tracked — add new colormaps as `.m` functions (see `colormaps/hypnomap.m` for the pattern: `cmap()` returns all colors, `cmap(m)` returns the first `m`). Crameri maps are MIT-licensed; keep `colormaps/LICENSE_crameri.txt` and the attribution in `colormaps/README.txt` updated.
 

@@ -1,5 +1,5 @@
 % Load test data for Cheetah 5.7
-csc = readcsc('TestData\sampleCSC3-23');
+csc = readcsc(fullfile(fileparts(fileparts(mfilename('fullpath'))), 'TestData', 'sampleCSC3-23'));
 
 %% Test sampling frequency
 Fs = 1600;
