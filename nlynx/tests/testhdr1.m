@@ -1,28 +1,28 @@
 % Test parse of header 1
-load( 'TestData\testHdr2' )
+load( fullfile(fileparts(fileparts(mfilename('fullpath'))), 'TestData', 'testHdr1.mat') )
 hdrInfo = parsehdrnlynx( hdr );
 
 % Precondition: test that output is structure
 assert( isstruct( hdrInfo ), 'Output is not a structure!' )
 
 %% Test day
-day = '2/8/2022';
+day = '2/10/2011';
 assert( strcmp( hdrInfo.day, day ) )
 
 %% Test time file was open
-timeOpen = '11:46:40';
+timeOpen = '10:9:33';
 assert( strcmp( hdrInfo.timeOpen, timeOpen ) )
 
 %% Test time file was closed
-timeClose = '13:54:48';
+timeClose = '13:3:33';
 assert( strcmp( hdrInfo.timeClose, timeClose ) )
 
 %% Test Fs
-Fs = 1600;
+Fs = 2713.000000;
 assert( abs( hdrInfo.Fs - Fs ) < eps )
 
 %% Test conversion factor
-convFactor = 0.000000030518510385491027;
+convFactor = 0.0000000458;
 assert( abs( hdrInfo.convFactor - convFactor ) < eps )
 
 %% Test AD name
@@ -30,19 +30,19 @@ ADName = 'CSC1';
 assert( strcmp( hdrInfo.ADName, ADName ) );
 
 %% Test AD channel
-ADChan = 31;
+ADChan = 0;
 assert( abs( hdrInfo.ADChan - ADChan ) < eps )
 
 %% Test inverted input
-% Inverted input is false.
-assert( islogical( hdrInfo.inverted ) && ~hdrInfo.inverted )
+% Inverted input is true.
+assert( islogical( hdrInfo.inverted ) && hdrInfo.inverted )
 
 %% Test low cut
-lowCut = 0.1;
+lowCut = 1.000000;
 assert( abs( hdrInfo.lowCut - lowCut ) < eps )
 
 %% Test high cut
-highCut = 500;
+highCut = 500.000000;
 assert( abs( hdrInfo.highCut - highCut ) < eps )
 
 %% Test enabling of DSP delay
@@ -50,9 +50,5 @@ assert( abs( hdrInfo.highCut - highCut ) < eps )
 assert( islogical( hdrInfo.delayEnabled ) && ~hdrInfo.delayEnabled )
 
 %% Test DSP delay value
-delay = 1969;
+delay = 0;
 assert( abs( hdrInfo.delay - delay ) < eps )
-
-
-
-

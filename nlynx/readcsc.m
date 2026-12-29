@@ -7,12 +7,15 @@ function csc = readcsc( fileName, epoch, dec )
 % csc = readcsc( fileName, epoch, dec )
 %
 % Description:
-% csc = readcsc(fileName) returns a strucuture with all the data
-% contained in the neuralynx channel, wether a csc, nst or ntt.
+% csc = readcsc(fileName) reads all valid samples in a Neuralynx CSC file.
 %
 % csc = readcsc(fileName,epoch) where epoch is a two element vector,
-% returns the data from epoch(1) to epoch(2). the units of epoch are
-% seconds.
+% passes [startUs endUs] to Nlx2MatCSC timestamp-range mode. Both bounds
+% are absolute acquisition-clock timestamps in microseconds. The importer
+% selects whole records, so samples can extend beyond the bounds.
+% tStamps contains absolute microseconds. relTs contains microseconds since
+% the first returned sample. (tStamps - recordingStartUs) / 1e6 gives
+% seconds since the first valid EEG sample in the full file.
 %
 % csc = readcsc(fileName,epoch,dec) where dec is an integer scalar,
 % decimates the signal by the dec factor.
@@ -21,15 +24,14 @@ function csc = readcsc( fileName, epoch, dec )
 % csc = readcsc('CSC15.ncs') returns all the data from file CSC15,
 % without downsampling.
 %
-% csc = readcsc('CSC15.ncs',[0 20]) returns the data for the first 20
-% seconds of recording, without downsampling.
+% csc = readcsc('CSC15.ncs',eventUs + [-2 2]*1e6) reads records around
+% an event whose absolute timestamp is eventUs.
 %
 % csc = readcsc('CSC15.ncs',[],10) returns all the data, downsampled by
 % a factor of 10.
 %
 % Dependencies:
-% parsenlynxhdr.m
-% interpts.m
+% parsehdrnlynx.m
 % Nlx2MatCSC.m and mex files.
 
 % Check user input.
@@ -86,24 +88,34 @@ end
 % Parse header
 hdr = parsehdrnlynx( rawHdr );
 
-% Convert AD units to uV
-convFactor = hdr.convFactor;
-tempData = rawData( : ) * convFactor * 1e6;
-
-% Check records to decide which ts inerpolation to use
-% dSamp = diff( valSamp );
-% if any( dSamp )
-%     nRecs = numel( valSamp );
-%     idxDiff = find( dSamp );
-if flagFull
-    tempTs = interpts( rawTs, valSamps( 1 ) );
-    
+recordingStartUs = rawTs(find(valSamps > 0, 1));
+if flagFull && ~isempty(epoch)
+    % Indexing starts at 0 in v4 and 1 in v5. Both include the first
+    % record in this range (v5 clamps the lower bound).
+    [starts, counts] = Nlx2MatCSC(fileName, [1 0 0 1 0], 0, 2, [0 1]);
+    if ~any(counts)
+        [starts, counts] = Nlx2MatCSC(fileName, [1 0 0 1 0], 0, 1, []);
+    end
+    recordingStartUs = starts(find(counts > 0, 1));
 end
-%
-% end
+
+nSamples = sum(valSamps);
+tempData = zeros(nSamples, 1);
+tempTs = zeros(1, nSamples);
+offset = 0;
+for k = 1:numel(rawTs)
+    count = valSamps(k);
+    if count > 0
+        idx = offset + (1:count);
+        tempData(idx) = rawData(1:count, k);
+        tempTs(idx) = rawTs(k) + round((0:count-1) * 1e6 / Fs(k));
+        offset = offset + count;
+    end
+end
+tempData = tempData * hdr.convFactor * 1e6;
 
 % decimate if desired
-if flagFull
+if ~isempty(tempTs)
     if dec > 1
         disp( ' Decimating data...' )
         tempData = decimate( tempData, dec, 'fir' );
@@ -120,7 +132,7 @@ else
 end
 
 % Create relative timestamps just to have everything ready.
-if flagFull
+if ~isempty(tStamps)
     relTs = tStamps - tStamps( 1 );
     
 else
@@ -130,7 +142,7 @@ end
 
 
 % get Fs, and throw a warning if not integer.
-if flagFull
+if ~isempty(Fs)
     Fs = Fs( 1 ) ./ dec;
     if rem( Fs, dec ) > 0
         warning( 'sampling frequency not integer' )
@@ -161,7 +173,8 @@ csc = struct(...
     'Fs', Fs,...
     'hdr', hdr,...
     'dataUnits', 'uV', ...
-    'tsUnits', 'us' );
+    'tsUnits', 'us', ...
+    'recordingStartUs', recordingStartUs );
 
 % disp('Done!')
 % disp( ' ' )

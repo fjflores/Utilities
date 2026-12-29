@@ -26,7 +26,9 @@ delay = regexp( hdr{ 33 }, '(\d+)', 'match' );
 
 hdrInfo.day = day{ 1 };
 hdrInfo.timeOpen = timeOpen{ 1 };
-% hdrInfo.timeClose = timeClose{ 1 };
+if ~isempty(timeClose)
+    hdrInfo.timeClose = timeClose{ 1 };
+end
 hdrInfo.Fs = str2double( Fs{ 1 } );
 hdrInfo.convFactor = str2double( convFactor{ 1 } );
 hdrInfo.ADName = ADName{ 1 };

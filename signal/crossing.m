@@ -19,17 +19,12 @@ function [ind,t0,s0,t0close,s0close] = crossing(S,t,level,imeth)
 %
 %	[ind,t0,s0,t0close,s0close] additionally returns the data points
 %	closest to a zero crossing in the arrays t0close and s0close.
-%
-%	This version has been revised incorporating the good and valuable
-%	bugfixes given by users on Matlabcentral. Special thanks to
-%	Howard Fishman, Christian Rothleitner, Jonathan Kellogg, and
-%	Zach Lewis for their input. 
 
 % Steffen Brueckner, 2002-09-25
 % Steffen Brueckner, 2007-08-27		revised version
 
 % Copyright (c) Steffen Brueckner, 2002-2007
-% brueckner@sbrs.net
+
 
 % check the number of input arguments
 error(nargchk(1,4,nargin));

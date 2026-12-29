@@ -1,5 +1,5 @@
 % Test funtion to interpolate timestamps
-load( 'TestData\testTsEqual' )
+load( fullfile(fileparts(fileparts(mfilename('fullpath'))), 'TestData', 'testTsEqual.mat') )
 ts = interpts( rawTs, nBuff );
 
 %% Test no repeated ts
@@ -13,7 +13,7 @@ r = corrcoef( x, ts );
 assert( abs( r(2) - 1 ) < tol )
 
 % Test funtion to interpolate timestamps
-load( 'TestData\testTsDifEnd' )
+load( fullfile(fileparts(fileparts(mfilename('fullpath'))), 'TestData', 'testTsDifEnd.mat') )
 ts = interpts( rawTs, nBuff );
 
 %% Test no repeated ts
